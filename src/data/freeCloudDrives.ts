@@ -1,0 +1,397 @@
+export interface FreeCloudDriveProvider {
+  id: string;
+  name: string;
+  company: string;
+  category:
+    | 'Personal Cloud Drives'
+    | 'Encrypted & Privacy Drives'
+    | 'WebDAV & Open Cloud'
+    | 'S3 & Developer Object Drives'
+    | 'Self-Hosted Drives & S3';
+  freeStorage: string;
+  connectorType: 'google-drive-oauth' | 'onedrive-link' | 'dropbox-link' | 'webdav' | 'direct-url';
+  highlights: string;
+  bestUseCase: string;
+  portalUrl: string;
+  urlPlaceholder: string;
+}
+
+export const FREE_CLOUD_DRIVES: FreeCloudDriveProvider[] = [
+  {
+    id: 'google-drive',
+    name: 'Google Drive',
+    company: 'Google',
+    category: 'Personal Cloud Drives',
+    freeStorage: '15 GB free',
+    connectorType: 'google-drive-oauth',
+    highlights:
+      'Sign in directly with Google to browse .parquet, .csv, .json, and Google Sheets, pull them into the Apache Parquet Vault, or back up .parquet tables straight to your Drive.',
+    bestUseCase: 'Personal & Team Files · Google Sheets Export · Live OAuth Sync',
+    portalUrl: 'https://drive.google.com',
+    urlPlaceholder: 'https://drive.google.com/file/d/FILE_ID/view',
+  },
+  {
+    id: 'microsoft-onedrive',
+    name: 'Microsoft OneDrive',
+    company: 'Microsoft',
+    category: 'Personal Cloud Drives',
+    freeStorage: '5 GB free (1 TB with 365)',
+    connectorType: 'onedrive-link',
+    highlights:
+      'Connect via OneDrive / SharePoint share links or Microsoft Graph Bearer Token to stream .parquet, Excel-exported .csv, or .json files straight into Apache Parquet.',
+    bestUseCase: 'Windows & Office Workflows · SharePoint Data · Enterprise Teams',
+    portalUrl: 'https://onedrive.live.com',
+    urlPlaceholder: 'https://onedrive.live.com/download?resid=... or Graph /me/drive/items/.../content',
+  },
+  {
+    id: 'dropbox',
+    name: 'Dropbox Basic',
+    company: 'Dropbox',
+    category: 'Personal Cloud Drives',
+    freeStorage: '2 GB free',
+    connectorType: 'dropbox-link',
+    highlights:
+      'Paste any Dropbox shared link (?dl=0 or ?dl=1)—our bridge automatically resolves it to raw binary stream and converts datasets into ZSTD Parquet.',
+    bestUseCase: 'Cross-Device Sync · Shared Data Links · Quick Team Sharing',
+    portalUrl: 'https://www.dropbox.com/basic',
+    urlPlaceholder: 'https://www.dropbox.com/s/xxxxxxxx/dataset.parquet?dl=0',
+  },
+  {
+    id: 'pcloud',
+    name: 'pCloud',
+    company: 'pCloud AG',
+    category: 'Personal Cloud Drives',
+    freeStorage: '10 GB free',
+    connectorType: 'direct-url',
+    highlights:
+      'Swiss cloud storage offering 10 GB permanent free space with fast direct public file links for hosting .parquet and .csv archives.',
+    bestUseCase: 'Media & Large Dataset Hosting · European Privacy Storage',
+    portalUrl: 'https://www.pcloud.com',
+    urlPlaceholder: 'https://u.pcloud.link/publink/show?code=...',
+  },
+  {
+    id: 'mega',
+    name: 'MEGA',
+    company: 'MEGA Limited',
+    category: 'Encrypted & Privacy Drives',
+    freeStorage: '20 GB free',
+    connectorType: 'direct-url',
+    highlights:
+      'Generous 20 GB zero-knowledge encrypted cloud drive suitable for large analytical exports and offline encrypted Parquet backups.',
+    bestUseCase: 'High-Capacity Free Backups · Encrypted Archives',
+    portalUrl: 'https://mega.io',
+    urlPlaceholder: 'https://mega.nz/file/...',
+  },
+  {
+    id: 'proton-drive',
+    name: 'Proton Drive',
+    company: 'Proton AG',
+    category: 'Encrypted & Privacy Drives',
+    freeStorage: '5 GB free',
+    connectorType: 'direct-url',
+    highlights:
+      'Swiss end-to-end encrypted cloud drive by Proton for storing sensitive financial, medical, or research Parquet datasets.',
+    bestUseCase: 'Zero-Knowledge Encrypted Data Storage · Sensitive Datasets',
+    portalUrl: 'https://proton.me/drive',
+    urlPlaceholder: 'https://drive.proton.me/urls/...',
+  },
+  {
+    id: 'box',
+    name: 'Box Individual Free',
+    company: 'Box',
+    category: 'Personal Cloud Drives',
+    freeStorage: '10 GB free',
+    connectorType: 'direct-url',
+    highlights:
+      'Enterprise-grade 10 GB free cloud drive supporting direct shared download links for CSV, JSON, and Parquet files.',
+    bestUseCase: 'Business Document & Dataset Sharing · Audit Workflows',
+    portalUrl: 'https://www.box.com/pricing/individual',
+    urlPlaceholder: 'https://app.box.com/shared/static/dataset.parquet',
+  },
+  {
+    id: 'icedrive',
+    name: 'Icedrive',
+    company: 'Icedrive',
+    category: 'Encrypted & Privacy Drives',
+    freeStorage: '10 GB free',
+    connectorType: 'webdav',
+    highlights:
+      'Modern encrypted cloud drive with 10 GB free storage and WebDAV mount compatibility for remote file pulls.',
+    bestUseCase: 'Encrypted Drive Mounts · WebDAV Backups',
+    portalUrl: 'https://icedrive.net',
+    urlPlaceholder: 'https://webdav.icedrive.io/remote.php/dav/files/user/dataset.parquet',
+  },
+  {
+    id: 'koofr',
+    name: 'Koofr',
+    company: 'Koofr',
+    category: 'WebDAV & Open Cloud',
+    freeStorage: '10 GB free',
+    connectorType: 'webdav',
+    highlights:
+      'Connects Google Drive, Dropbox, and OneDrive under one roof with full WebDAV protocol support to stream files into Parquet.',
+    bestUseCase: 'Multi-Cloud Drive Bridge · WebDAV File Access',
+    portalUrl: 'https://koofr.eu',
+    urlPlaceholder: 'https://app.koofr.net/dav/Koofr/dataset.parquet',
+  },
+  {
+    id: 'sync-com',
+    name: 'Sync.com',
+    company: 'Sync',
+    category: 'Encrypted & Privacy Drives',
+    freeStorage: '5 GB free',
+    connectorType: 'direct-url',
+    highlights:
+      'Canadian privacy-focused cloud drive with 5 GB free storage and direct link sharing.',
+    bestUseCase: 'HIPAA / GDPR Compliant File Vaults',
+    portalUrl: 'https://www.sync.com',
+    urlPlaceholder: 'https://ln5.sync.com/dl/...',
+  },
+  {
+    id: 'nextcloud',
+    name: 'Nextcloud / OwnCloud (WebDAV)',
+    company: 'Nextcloud / Free Providers',
+    category: 'WebDAV & Open Cloud',
+    freeStorage: '2–8 GB free (via free hosts) or Unlimited Self-Hosted',
+    connectorType: 'webdav',
+    highlights:
+      'Connect any Nextcloud or OwnCloud drive via HTTPS WebDAV URL + username/app-password to pull .parquet/.csv files directly.',
+    bestUseCase: 'Open-Source Cloud Drives · Self-Hosted & University Drives',
+    portalUrl: 'https://nextcloud.com/sign-up/',
+    urlPlaceholder: 'https://cloud.example.com/remote.php/dav/files/username/data.parquet',
+  },
+  {
+    id: 'terabox',
+    name: 'TeraBox',
+    company: 'Flextech',
+    category: 'Personal Cloud Drives',
+    freeStorage: '1,024 GB (1 TB) free',
+    connectorType: 'direct-url',
+    highlights:
+      'Largest free consumer cloud storage tier (1 TB free) for archiving huge multi-gigabyte Parquet and CSV dumps.',
+    bestUseCase: 'Massive Multi-GB Dataset Archiving',
+    portalUrl: 'https://www.terabox.com',
+    urlPlaceholder: 'https://www.terabox.com/s/...',
+  },
+  {
+    id: 'yandex-disk',
+    name: 'Yandex Disk',
+    company: 'Yandex',
+    category: 'WebDAV & Open Cloud',
+    freeStorage: '5 GB free',
+    connectorType: 'webdav',
+    highlights:
+      'Supports direct WebDAV access (webdav.yandex.com) and public file links for automated dataset syncing.',
+    bestUseCase: 'WebDAV Automated File Sync · Public Data Mirrors',
+    portalUrl: 'https://disk.yandex.com',
+    urlPlaceholder: 'https://webdav.yandex.com/dataset.parquet',
+  },
+  {
+    id: 'mediafire',
+    name: 'MediaFire',
+    company: 'MediaFire',
+    category: 'Personal Cloud Drives',
+    freeStorage: '10 GB free',
+    connectorType: 'direct-url',
+    highlights:
+      'Simple 10 GB free file hosting with fast direct download links for sharing public datasets.',
+    bestUseCase: 'Open Community Dataset Distribution',
+    portalUrl: 'https://www.mediafire.com',
+    urlPlaceholder: 'https://download.mediafire.com/.../dataset.parquet',
+  },
+  {
+    id: 'filen',
+    name: 'Filen',
+    company: 'Filen.io',
+    category: 'Encrypted & Privacy Drives',
+    freeStorage: '10 GB free (up to 50 GB)',
+    connectorType: 'direct-url',
+    highlights:
+      'Zero-knowledge encrypted German cloud drive with generous permanent free storage.',
+    bestUseCase: 'Zero-Knowledge Encrypted Backups',
+    portalUrl: 'https://filen.io',
+    urlPlaceholder: 'https://filen.io/d/...',
+  },
+  {
+    id: 'cloudflare-r2',
+    name: 'Cloudflare R2 Object Drive',
+    company: 'Cloudflare',
+    category: 'S3 & Developer Object Drives',
+    freeStorage: '10 GB/mo free · Zero egress fees',
+    connectorType: 'direct-url',
+    highlights:
+      'Ideal free cloud bucket for Apache Parquet lakehouses—expose a bucket URL or presigned URL and query with zero bandwidth charges.',
+    bestUseCase: 'Production Parquet Lakehouse · Zero-Egress Data Lakes',
+    portalUrl: 'https://www.cloudflare.com/developer-platform/products/r2/',
+    urlPlaceholder: 'https://pub-xxxx.r2.dev/warehouse/orders.parquet',
+  },
+  {
+    id: 'backblaze-b2',
+    name: 'Backblaze B2 Cloud Storage',
+    company: 'Backblaze',
+    category: 'S3 & Developer Object Drives',
+    freeStorage: '10 GB forever free',
+    connectorType: 'direct-url',
+    highlights:
+      'S3-compatible cloud drive with 10 GB permanently free and fast HTTPS public/presigned Parquet downloads.',
+    bestUseCase: 'S3-Compatible Backups · Parquet Data Archives',
+    portalUrl: 'https://www.backblaze.com/cloud-storage',
+    urlPlaceholder: 'https://f005.backblazeb2.com/file/bucket-name/data.parquet',
+  },
+  {
+    id: 'storj-dcs',
+    name: 'Storj Decentralized Drive',
+    company: 'Storj',
+    category: 'S3 & Developer Object Drives',
+    freeStorage: '25 GB free · 25 GB bandwidth',
+    connectorType: 'direct-url',
+    highlights:
+      'Decentralized S3-compatible object drive with 25 GB permanent free tier and linkshare HTTPS URLs.',
+    bestUseCase: 'Distributed High-Durability Parquet Storage',
+    portalUrl: 'https://www.storj.io',
+    urlPlaceholder: 'https://link.storjshare.io/raw/.../dataset.parquet',
+  },
+  {
+    id: 'sia-renterd',
+    name: 'Sia Decentralized Drive (renterd S3)',
+    company: 'Sia Foundation',
+    category: 'S3 & Developer Object Drives',
+    freeStorage: 'Open Decentralized Storage · S3 Gateway',
+    connectorType: 'direct-url',
+    highlights:
+      'Decentralized peer-to-peer cloud storage powered by Sia and renterd with native S3-compatible API support—connect directly via the S3 Bucket Browser above.',
+    bestUseCase: 'Decentralized Parquet Archiving · Censorship-Resistant Data Lakes',
+    portalUrl: 'https://sia.tech',
+    urlPlaceholder: 'https://your-renterd-s3-gateway.example.com/bucket/dataset.parquet',
+  },
+  {
+    id: 'filebase-sia',
+    name: 'Filebase (Sia / IPFS / Storj S3)',
+    company: 'Filebase',
+    category: 'S3 & Developer Object Drives',
+    freeStorage: '5 GB forever free · S3 API',
+    connectorType: 'direct-url',
+    highlights:
+      'Unified S3-compatible gateway backed by Sia, IPFS, and Storj decentralized networks with 5 GB free tier—plug directly into our S3 Bucket Browser.',
+    bestUseCase: 'Free Decentralized S3 Lakehouse · Sia & IPFS Parquet Storage',
+    portalUrl: 'https://filebase.com',
+    urlPlaceholder: 'https://s3.filebase.com/your-bucket/dataset.parquet',
+  },
+  {
+    id: 'seafile',
+    name: 'Seafile Cloud Drive',
+    company: 'Seafile',
+    category: 'WebDAV & Open Cloud',
+    freeStorage: 'Free Open-Source & Hosted Tiers · WebDAV',
+    connectorType: 'webdav',
+    highlights:
+      'High-performance open-source cloud drive with WebDAV (seafdav) support for streaming CSV, Excel, SQLite, and Parquet datasets.',
+    bestUseCase: 'Team File Sync · Fast WebDAV Data Pulls',
+    portalUrl: 'https://www.seafile.com',
+    urlPlaceholder: 'https://cloud.seafile.com/seafdav/Library/dataset.parquet',
+  },
+  {
+    id: 'github-raw',
+    name: 'GitHub Repos / Releases / Gist',
+    company: 'GitHub',
+    category: 'S3 & Developer Object Drives',
+    freeStorage: 'Unlimited public repos · 2 GB/release asset',
+    connectorType: 'direct-url',
+    highlights:
+      'Host .parquet, .csv, or .json files in any GitHub repository or release and stream directly into the Apache Parquet Vault.',
+    bestUseCase: 'Open-Source Datasets · Versioned CSV/Parquet Hosting',
+    portalUrl: 'https://github.com',
+    urlPlaceholder: 'https://raw.githubusercontent.com/user/repo/main/data.csv',
+  },
+  {
+    id: 'selfhosted-minio',
+    name: 'MinIO (Self-Hosted S3 Object Drive)',
+    company: 'MinIO Open Source',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free AGPLv3 · Unlimited on your VPS/NAS',
+    connectorType: 'direct-url',
+    highlights:
+      'High-performance self-hosted AWS S3-compatible object storage—browse buckets, pull files into Parquet, and push backups using our S3 Bucket Browser.',
+    bestUseCase: 'Self-Hosted Parquet Lakehouse · Private Cloud Storage',
+    portalUrl: 'https://min.io',
+    urlPlaceholder: 'https://s3.yourdomain.com/bucket/dataset.parquet',
+  },
+  {
+    id: 'selfhosted-garage',
+    name: 'Garage (Lightweight Self-Hosted S3)',
+    company: 'Deuxfleurs / Open Source',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free AGPLv3 · Geo-Distributed Rust S3',
+    connectorType: 'direct-url',
+    highlights:
+      'Ultra-lightweight Rust S3 object server built for self-hosters and homelabs—connect directly via the S3 Bucket Browser.',
+    bestUseCase: 'Low-RAM VPS & Homelab S3 Storage · Geo-Replicated Parquet',
+    portalUrl: 'https://garagehq.deuxfleurs.fr',
+    urlPlaceholder: 'https://s3.garage.yourdomain.com/bucket/data.parquet',
+  },
+  {
+    id: 'selfhosted-seaweedfs',
+    name: 'SeaweedFS (Self-Hosted S3 + WebDAV + Filer)',
+    company: 'SeaweedFS',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free Apache 2.0 · Petabyte-Scale OSS',
+    connectorType: 'webdav',
+    highlights:
+      'Fast distributed file store with built-in S3 API, HTTP Filer, and WebDAV—stream files straight into the Apache Parquet Vault.',
+    bestUseCase: 'Distributed Self-Hosted Drive · Big Data & AI Training Sets',
+    portalUrl: 'https://github.com/seaweedfs/seaweedfs',
+    urlPlaceholder: 'https://filer.yourdomain.com/buckets/data/dataset.parquet',
+  },
+  {
+    id: 'selfhosted-rustfs',
+    name: 'RustFS (Open-Source S3 Server)',
+    company: 'RustFS',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free Apache 2.0 · High-Speed S3',
+    connectorType: 'direct-url',
+    highlights:
+      'Modern Apache 2.0 licensed S3-compatible object storage written in Rust—connect via our S3 Bucket Browser.',
+    bestUseCase: 'Apache 2.0 Self-Hosted S3 · Data Lake Backups',
+    portalUrl: 'https://rustfs.com',
+    urlPlaceholder: 'https://rustfs.yourdomain.com/bucket/dataset.parquet',
+  },
+  {
+    id: 'selfhosted-ocis',
+    name: 'ownCloud Infinite Scale (oCIS) / Nextcloud AIO',
+    company: 'ownCloud / Nextcloud',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free Self-Hosted · Unlimited Storage',
+    connectorType: 'webdav',
+    highlights:
+      'Modern single-binary ownCloud Infinite Scale or Nextcloud All-in-One with native WebDAV for syncing team Excel, CSV, and Parquet files.',
+    bestUseCase: 'Self-Hosted Google Drive Replacement · Team Collaboration',
+    portalUrl: 'https://owncloud.dev/ocis/',
+    urlPlaceholder: 'https://drive.yourdomain.com/remote.php/dav/files/user/data.parquet',
+  },
+  {
+    id: 'selfhosted-filebrowser-copyparty',
+    name: 'FileBrowser / Copyparty (Self-Hosted Web & WebDAV Drive)',
+    company: 'Open Source',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free MIT/Apache · Single Binary Self-Hosted',
+    connectorType: 'webdav',
+    highlights:
+      'Turn any folder on a VPS, Raspberry Pi, or NAS into an instant WebDAV + HTTPS file drive and pull files into ParquetFlow.',
+    bestUseCase: 'Lightweight NAS / VPS File Drive · Instant WebDAV Pulls',
+    portalUrl: 'https://github.com/9001/copyparty',
+    urlPlaceholder: 'https://files.yourdomain.com/datasets/sales.parquet',
+  },
+  {
+    id: 'selfhosted-sftpgo',
+    name: 'SFTPGo (Self-Hosted S3 + WebDAV + SFTP Drive)',
+    company: 'SFTPGo',
+    category: 'Self-Hosted Drives & S3',
+    freeStorage: '100% Free AGPLv3 · Multi-Protocol File Server',
+    connectorType: 'webdav',
+    highlights:
+      'Single-binary file server exposing S3, WebDAV, and HTTP endpoints over local disks or cloud backends.',
+    bestUseCase: 'Multi-Protocol Self-Hosted Storage · Automated Data Pipelines',
+    portalUrl: 'https://github.com/drakkan/sftpgo',
+    urlPlaceholder: 'https://sftpgo.yourdomain.com/webdav/dataset.parquet',
+  },
+];
