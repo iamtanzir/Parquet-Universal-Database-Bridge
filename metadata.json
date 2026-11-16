@@ -1,5 +1,5 @@
 {
-  "name": "ParquetFlow Studio",
+  "name": "Parquet Universal Database Bridge",
   "description": "Apache Parquet viewer, SQL query workbench, custom chart generator, and real-time universal free database bridge.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

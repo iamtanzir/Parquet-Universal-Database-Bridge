@@ -373,7 +373,7 @@ export const FREE_DATABASE_PROVIDERS: FreeDatabaseProvider[] = [
     engine: 'parquet-url',
     freeQuota: '100% Free Apache 2.0 · Native Parquet output',
     highlights:
-      'Query self-hosted ClickHouse with `FORMAT Parquet` over HTTP and load billion-row analytical slices straight into ParquetFlow.',
+      'Query self-hosted ClickHouse with `FORMAT Parquet` over HTTP and load billion-row analytical slices straight into the Parquet Vault.',
     officialUrl: 'https://clickhouse.com',
     docsUrl: 'https://clickhouse.com/docs/en/interfaces/http',
     connectionTemplate: 'https://ch.yourdomain.com/?query=SELECT+*+FROM+events+LIMIT+10000+FORMAT+Parquet',

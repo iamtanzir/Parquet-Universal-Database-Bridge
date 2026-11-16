@@ -376,7 +376,7 @@ export const FREE_CLOUD_DRIVES: FreeCloudDriveProvider[] = [
     freeStorage: '100% Free MIT/Apache · Single Binary Self-Hosted',
     connectorType: 'webdav',
     highlights:
-      'Turn any folder on a VPS, Raspberry Pi, or NAS into an instant WebDAV + HTTPS file drive and pull files into ParquetFlow.',
+      'Turn any folder on a VPS, Raspberry Pi, or NAS into an instant WebDAV + HTTPS file drive and pull files straight into the Parquet Vault.',
     bestUseCase: 'Lightweight NAS / VPS File Drive · Instant WebDAV Pulls',
     portalUrl: 'https://github.com/9001/copyparty',
     urlPlaceholder: 'https://files.yourdomain.com/datasets/sales.parquet',

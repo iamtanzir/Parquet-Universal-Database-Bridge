@@ -348,7 +348,7 @@ async function clickhouseQuery(
     headers: {
       Authorization: `Basic ${Buffer.from(auth).toString('base64')}`,
       'Content-Type': 'text/plain; charset=utf-8',
-      'User-Agent': 'ParquetFlowStudio/1.0',
+      'User-Agent': 'Parquet-Universal-Database-Bridge/1.0',
     },
     body,
   });
@@ -561,7 +561,7 @@ function normalizeCloudDriveUrl(input: string): string {
     try {
       const response = await fetchFollowingRedirects(parsed.toString(), {
         headers: {
-          'User-Agent': 'ParquetFlowStudio/1.0',
+          'User-Agent': 'Parquet-Universal-Database-Bridge/1.0',
           Accept: '*/*',
         },
       });
@@ -620,7 +620,7 @@ function normalizeCloudDriveUrl(input: string): string {
 
     try {
       const headers: Record<string, string> = {
-        'User-Agent': 'ParquetFlowStudio/1.0',
+        'User-Agent': 'Parquet-Universal-Database-Bridge/1.0',
         Accept: '*/*',
       };
       if (authHeader?.trim()) {
@@ -2001,7 +2001,7 @@ function normalizeCloudDriveUrl(input: string): string {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ParquetFlow Studio listening on http://0.0.0.0:${PORT}`);
+    console.log(`Parquet Universal Database Bridge listening on http://0.0.0.0:${PORT}`);
   });
 }
 

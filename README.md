@@ -1,6 +1,6 @@
 # Parquet Universal Database Bridge
 
-**ParquetFlow Studio** — read, query, visualize, and sync data from virtually any database or file format into Apache Parquet, and serve those Parquet datasets back out through a universal REST API.
+**Parquet Universal Database Bridge** — read, query, visualize, and sync data from virtually any database or file format into Apache Parquet, and serve those Parquet datasets back out through a universal REST API.
 
 > Open a `.parquet` / `.csv` / `.json` / `.xlsx` / `.sqlite` file, query it with DuckDB-WASM, chart it, then push it to PostgreSQL, MySQL, MS SQL Server, ClickHouse, MongoDB, Turso — or expose it as an authenticated HTTP API for any website, app, or webhook.
 

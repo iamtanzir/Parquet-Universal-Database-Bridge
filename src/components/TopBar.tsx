@@ -58,7 +58,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onSelectHome}
           className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
         >
-          ParquetFlow Studio
+          Parquet Universal Database Bridge
         </button>
 
         <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
