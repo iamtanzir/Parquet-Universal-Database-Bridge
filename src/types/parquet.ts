@@ -115,6 +115,8 @@ export type DbEngineType =
   | 'mysql'
   | 'libsql'
   | 'mongodb'
+  | 'mssql'
+  | 'clickhouse'
   | 'supabase-rest'
   | 'firestore-rest'
   | 'rest-json';

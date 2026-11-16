@@ -8,6 +8,7 @@ import { Pool as PgPool } from 'pg';
 import mysql from 'mysql2/promise';
 import { createClient as createLibsqlClient } from '@libsql/client';
 import { MongoClient } from 'mongodb';
+import mssql from 'mssql';
 import { parquetMetadataAsync, parquetReadObjects } from 'hyparquet';
 import { compressors } from 'hyparquet-compressors';
 import { ByteWriter, parquetWriteRows } from 'hyparquet-writer';
@@ -18,6 +19,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { createServer as createViteServer } from 'vite';
+import dns from 'dns/promises';
 
 dotenv.config();
 
@@ -33,6 +35,8 @@ type EngineType =
   | 'mysql'
   | 'libsql'
   | 'mongodb'
+  | 'mssql'
+  | 'clickhouse'
   | 'supabase-rest'
   | 'firestore-rest'
   | 'rest-json';
@@ -52,27 +56,77 @@ interface ConnectionPayload {
   ssl?: boolean;
 }
 
+function isPrivateIPv4(a: number, b: number): boolean {
+  if (a === 10 || a === 127 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmark ranges
+  if (a >= 224) return true; // multicast / reserved / broadcast
+  return false;
+}
+
+function isPrivateIPv6(lower: string): boolean {
+  const addr = lower.replace(/^\[|\]$/g, '');
+  if (addr === '::1' || addr === '::') return true;
+  if (addr.startsWith('fe80:') || addr.startsWith('fe90:') || addr.startsWith('fea0:') || addr.startsWith('feb0:')) return true; // link-local fe80::/10
+  if (addr.startsWith('fc') || addr.startsWith('fd')) return true; // unique local fc00::/7
+  const mapped = /^::ffff:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(addr);
+  if (mapped) {
+    return isPrivateIPv4(Number(mapped[1]), Number(mapped[2]));
+  }
+  return false;
+}
+
 function isBlockedHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
     lower === 'localhost' ||
     lower === '127.0.0.1' ||
     lower === '::1' ||
     lower === '0.0.0.0' ||
     lower.endsWith('.local') ||
-    lower.endsWith('.internal')
+    lower.endsWith('.internal') ||
+    lower.endsWith('.localhost') ||
+    lower.endsWith('.lan') ||
+    lower.endsWith('.home') ||
+    lower.endsWith('.corp')
   ) {
     return true;
+  }
+  if (lower.includes(':')) {
+    return isPrivateIPv6(lower);
   }
   const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(lower);
   if (ipv4Match) {
     const [, a, b] = ipv4Match.map(Number);
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
+    return isPrivateIPv4(a, b);
   }
   return false;
+}
+
+// Resolve the hostname via DNS and block if it maps to any private/loopback address.
+// Prevents SSRF via public domains pointing at internal infrastructure.
+async function assertHostNotPrivate(hostname: string): Promise<void> {
+  if (isBlockedHost(hostname)) {
+    throw new Error('Private or loopback network URLs are blocked');
+  }
+  // Skip DNS check for IP literals (already validated by isBlockedHost)
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) {
+    return;
+  }
+  let addresses: Array<{ address: string; family: number }> = [];
+  try {
+    addresses = await dns.lookup(hostname, { all: true, verbatim: true });
+  } catch {
+    throw new Error(`Unable to resolve hostname: ${hostname}`);
+  }
+  for (const entry of addresses) {
+    if (isBlockedHost(entry.address)) {
+      throw new Error('Hostname resolves to a private or loopback network address');
+    }
+  }
 }
 
 function sanitizeIdentifier(name: string): string {
@@ -108,6 +162,22 @@ function inferMysqlType(values: unknown[]): string {
   if (pg === 'BIGINT') return 'BIGINT';
   if (pg === 'BOOLEAN') return 'TINYINT(1)';
   return 'TEXT';
+}
+
+function inferMssqlType(values: unknown[]): string {
+  const pg = inferPgType(values);
+  if (pg === 'DOUBLE PRECISION') return 'FLOAT';
+  if (pg === 'BIGINT') return 'BIGINT';
+  if (pg === 'BOOLEAN') return 'BIT';
+  return 'NVARCHAR(MAX)';
+}
+
+function inferClickHouseType(values: unknown[]): string {
+  const pg = inferPgType(values);
+  if (pg === 'DOUBLE PRECISION') return 'Float64';
+  if (pg === 'BIGINT') return 'Int64';
+  if (pg === 'BOOLEAN') return 'UInt8';
+  return 'String';
 }
 
 function inferSqliteType(values: unknown[]): string {
@@ -202,6 +272,96 @@ function buildLibsql(conn: ConnectionPayload) {
     url,
     authToken: conn.authToken || conn.apiKey || undefined,
   });
+}
+
+function buildMssqlConfig(conn: ConnectionPayload): mssql.config {
+  if (!conn.host?.trim()) {
+    throw new Error('Microsoft SQL Server requires a Host (e.g., db.example.com or 192.168.1.10)');
+  }
+  return {
+    server: conn.host.trim(),
+    port: conn.port || 1433,
+    database: conn.database || 'master',
+    user: conn.username || undefined,
+    password: conn.password || undefined,
+    options: {
+      encrypt: conn.ssl !== false,
+      trustServerCertificate: true,
+    },
+    connectionTimeout: 10000,
+    requestTimeout: 60000,
+    pool: { max: 2 },
+  };
+}
+
+function bracketIdent(name: string): string {
+  return `[${name.replace(/\]/g, ']]')}]`;
+}
+
+function qualifiedMssqlName(table: string): string {
+  const parts = table.split('.').map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) throw new Error('Target table name is required');
+  return parts.map(bracketIdent).join('.');
+}
+
+function backtickIdent(name: string): string {
+  return '`' + name.replace(/`/g, '``') + '`';
+}
+
+function qualifiedClickHouseName(table: string): string {
+  const parts = table.split('.').map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) throw new Error('Target table name is required');
+  return parts.map(backtickIdent).join('.');
+}
+
+interface ClickHouseJsonResult {
+  meta?: Array<{ name: string; type: string }>;
+  data?: Record<string, unknown>[];
+  rows?: number;
+}
+
+// ClickHouse exposes a plain HTTP interface: POST the SQL as the body.
+// Adding FORMAT JSON returns structured results.
+async function clickhouseQuery(
+  conn: ConnectionPayload,
+  query: string,
+  formatJson = false
+): Promise<{ json?: ClickHouseJsonResult; text?: string }> {
+  const base = (conn.apiUrl || 'http://localhost:8123').trim().replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(base);
+  } catch {
+    throw new Error('ClickHouse requires a valid HTTP(S) URL, e.g., http://localhost:8123');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('ClickHouse URL must use http:// or https://');
+  }
+  const db = conn.database?.trim();
+  const url = `${base}${db ? `/?database=${encodeURIComponent(db)}` : '/'}`;
+  const auth = `${conn.username || 'default'}:${conn.password || ''}`;
+  const body = formatJson
+    ? `${query.trim().replace(/;+$/, '')}\nFORMAT JSON`
+    : query;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(auth).toString('base64')}`,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'User-Agent': 'ParquetFlowStudio/1.0',
+    },
+    body,
+  });
+  const text = await resp.text();
+  if (!resp.ok) {
+    throw new Error(`ClickHouse error (${resp.status}): ${text.slice(0, 300)}`);
+  }
+  if (!formatJson) return { text };
+  try {
+    return { json: JSON.parse(text) as ClickHouseJsonResult };
+  } catch {
+    throw new Error('ClickHouse returned an unreadable response (expected JSON)');
+  }
 }
 
 async function ensureVaultDir() {
@@ -303,7 +463,38 @@ async function startServer() {
     }
   });
 
-  function normalizeCloudDriveUrl(input: string): string {
+  // Fetch with manual redirect handling so every hop is re-validated against the SSRF blocklist.
+async function fetchFollowingRedirects(
+  url: string,
+  init: RequestInit,
+  maxHops = 5
+): Promise<Response> {
+  let current = url;
+  for (let hop = 0; ; hop += 1) {
+    const resp = await fetch(current, { ...init, redirect: 'manual' });
+    if (resp.status >= 300 && resp.status < 400) {
+      const location = resp.headers.get('location');
+      if (!location || hop >= maxHops) {
+        return resp;
+      }
+      let next: URL;
+      try {
+        next = new URL(location, current);
+      } catch {
+        throw new Error('Upstream returned an invalid redirect URL');
+      }
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+        throw new Error('Redirect to a non-HTTP protocol is blocked');
+      }
+      await assertHostNotPrivate(next.hostname);
+      current = next.toString();
+      continue;
+    }
+    return resp;
+  }
+}
+
+function normalizeCloudDriveUrl(input: string): string {
     try {
       const u = new URL(input);
       // Dropbox share link -> direct binary download
@@ -360,18 +551,19 @@ async function startServer() {
       return;
     }
 
-    if (isBlockedHost(parsed.hostname)) {
-      res.status(403).json({ error: 'Private or loopback network URLs are blocked' });
+    try {
+      await assertHostNotPrivate(parsed.hostname);
+    } catch (err) {
+      res.status(403).json({ error: err instanceof Error ? err.message : 'Blocked host' });
       return;
     }
 
     try {
-      const response = await fetch(parsed.toString(), {
+      const response = await fetchFollowingRedirects(parsed.toString(), {
         headers: {
           'User-Agent': 'ParquetFlowStudio/1.0',
           Accept: '*/*',
         },
-        redirect: 'follow',
       });
 
       if (!response.ok) {
@@ -419,8 +611,10 @@ async function startServer() {
       return;
     }
 
-    if (isBlockedHost(parsed.hostname)) {
-      res.status(403).json({ error: 'Private or loopback network URLs are blocked' });
+    try {
+      await assertHostNotPrivate(parsed.hostname);
+    } catch (err) {
+      res.status(403).json({ error: err instanceof Error ? err.message : 'Blocked host' });
       return;
     }
 
@@ -432,7 +626,7 @@ async function startServer() {
       if (authHeader?.trim()) {
         headers['Authorization'] = authHeader.trim();
       }
-      const response = await fetch(parsed.toString(), { headers, redirect: 'follow' });
+      const response = await fetchFollowingRedirects(parsed.toString(), { headers });
       if (!response.ok) {
         res.status(response.status).json({
           error: `Cloud Drive returned ${response.status} ${response.statusText}`,
@@ -573,6 +767,60 @@ async function startServer() {
         return;
       }
 
+      if (conn.engine === 'mssql') {
+        const pool = new mssql.ConnectionPool(buildMssqlConfig(conn));
+        try {
+          await pool.connect();
+          const ver = await pool.request().query('SELECT @@VERSION AS version');
+          const tablesRes = await pool.request().query(`
+            SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS table_name, TABLE_TYPE AS table_type
+            FROM INFORMATION_SCHEMA.TABLES
+            ORDER BY TABLE_SCHEMA, TABLE_NAME
+          `);
+          const rawVer = String(ver.recordset?.[0]?.version || 'Microsoft SQL Server');
+          res.json({
+            ok: true,
+            latencyMs: Math.round(performance.now() - start),
+            version: rawVer.split('\n')[0].trim(),
+            tables: tablesRes.recordset
+              .slice(0, 200)
+              .map((r: Record<string, unknown>) => ({
+                schema: String(r.table_schema || 'dbo'),
+                name: String(r.table_name || ''),
+                fullName:
+                  String(r.table_schema || 'dbo').toLowerCase() === 'dbo'
+                    ? String(r.table_name || '')
+                    : `${r.table_schema}.${r.table_name}`,
+                type: String(r.table_type || 'BASE TABLE'),
+              })),
+          });
+        } finally {
+          await pool.close().catch(() => {});
+        }
+        return;
+      }
+
+      if (conn.engine === 'clickhouse') {
+        const ver = await clickhouseQuery(conn, 'SELECT version() AS version', true);
+        const tables = await clickhouseQuery(
+          conn,
+          'SELECT name, engine FROM system.tables WHERE is_temporary = 0 ORDER BY name',
+          true
+        );
+        res.json({
+          ok: true,
+          latencyMs: Math.round(performance.now() - start),
+          version: `ClickHouse ${ver.json?.data?.[0]?.version || ''}`.trim(),
+          tables: (tables.json?.data || []).slice(0, 200).map((r) => ({
+            schema: conn.database?.trim() || 'default',
+            name: String(r.name),
+            fullName: String(r.name),
+            type: String(r.engine || 'MergeTree'),
+          })),
+        });
+        return;
+      }
+
       if (conn.engine === 'supabase-rest') {
         if (!conn.apiUrl || !conn.apiKey) {
           res.status(400).json({ error: 'Supabase Project URL and Anon/Service Key are required' });
@@ -645,10 +893,7 @@ async function startServer() {
           return;
         }
         const parsed = new URL(conn.apiUrl);
-        if (isBlockedHost(parsed.hostname)) {
-          res.status(403).json({ error: 'Private or loopback URLs are blocked' });
-          return;
-        }
+        await assertHostNotPrivate(parsed.hostname);
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (conn.apiKey) headers['Authorization'] = `Bearer ${conn.apiKey}`;
         const resp = await fetch(parsed.toString(), { headers });
@@ -785,6 +1030,50 @@ async function startServer() {
         return;
       }
 
+      if (conn.engine === 'mssql') {
+        if (!tableName && !customQuery?.trim()) {
+          throw new Error('Table name is required');
+        }
+        const pool = new mssql.ConnectionPool(buildMssqlConfig(conn));
+        try {
+          await pool.connect();
+          const sql = customQuery?.trim()
+            ? customQuery.trim()
+            : `SELECT TOP (${safeLimit}) * FROM ${qualifiedMssqlName(tableName || '')}`;
+          const result = await pool.request().query(sql);
+          const normalized = normalizeRows((result.recordset || []) as Record<string, unknown>[]);
+          res.json({
+            ok: true,
+            ...normalized,
+            rowCount: normalized.rows.length,
+            elapsedMs: Math.round(performance.now() - start),
+          });
+        } finally {
+          await pool.close().catch(() => {});
+        }
+        return;
+      }
+
+      if (conn.engine === 'clickhouse') {
+        if (!tableName && !customQuery?.trim()) {
+          throw new Error('Table name is required');
+        }
+        const sql = customQuery?.trim()
+          ? customQuery.trim()
+          : `SELECT * FROM ${qualifiedClickHouseName(tableName || '')} LIMIT ${safeLimit}`;
+        const result = await clickhouseQuery(conn, sql, true);
+        const normalized = normalizeRows(
+          (result.json?.data || []).slice(0, safeLimit) as Record<string, unknown>[]
+        );
+        res.json({
+          ok: true,
+          ...normalized,
+          rowCount: normalized.rows.length,
+          elapsedMs: Math.round(performance.now() - start),
+        });
+        return;
+      }
+
       if (conn.engine === 'supabase-rest') {
         if (!conn.apiUrl || !conn.apiKey) throw new Error('Supabase URL & Key required');
         if (!tableName) throw new Error('Table name required');
@@ -844,7 +1133,7 @@ async function startServer() {
       if (conn.engine === 'rest-json') {
         if (!conn.apiUrl) throw new Error('API URL required');
         const parsed = new URL(conn.apiUrl);
-        if (isBlockedHost(parsed.hostname)) throw new Error('Private or loopback URLs are blocked');
+        await assertHostNotPrivate(parsed.hostname);
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (conn.apiKey) headers['Authorization'] = `Bearer ${conn.apiKey}`;
         const resp = await fetch(parsed.toString(), { headers });
@@ -1058,6 +1347,97 @@ async function startServer() {
         return;
       }
 
+      if (conn.engine === 'mssql') {
+        const pool = new mssql.ConnectionPool(buildMssqlConfig(conn));
+        try {
+          await pool.connect();
+          if (mode === 'replace') {
+            await pool.request().query(`IF OBJECT_ID(N'${safeTable}', 'U') IS NOT NULL DROP TABLE ${qualifiedMssqlName(safeTable)}`);
+          }
+          const colDefs = columns.map((orig, i) => {
+            const sampleVals = rows.slice(0, 100).map((r) => r[orig]);
+            return `${bracketIdent(safeCols[i])} ${inferMssqlType(sampleVals)} NULL`;
+          });
+          await pool.request().query(
+            `IF OBJECT_ID(N'${safeTable}', 'U') IS NULL CREATE TABLE ${qualifiedMssqlName(safeTable)} (${colDefs.join(', ')})`
+          );
+
+          const chunkSize = 200;
+          let inserted = 0;
+          const colList = safeCols.map(bracketIdent).join(', ');
+          for (let i = 0; i < rows.length; i += chunkSize) {
+            const chunk = rows.slice(i, i + chunkSize);
+            const req = pool.request();
+            const placeholders = chunk.map((row, rIdx) => {
+              const rowParams: string[] = [];
+              columns.forEach((orig, cIdx) => {
+                const paramName = `p${rIdx}_${cIdx}`;
+                const v = row[orig];
+                req.input(paramName, v === undefined ? null : (v as string | number | boolean | Date | null));
+                rowParams.push(`@${paramName}`);
+              });
+              return `(${rowParams.join(', ')})`;
+            });
+            await req.query(
+              `INSERT INTO ${qualifiedMssqlName(safeTable)} (${colList}) VALUES ${placeholders.join(', ')}`
+            );
+            inserted += chunk.length;
+          }
+          res.json({
+            ok: true,
+            insertedRows: inserted,
+            targetTable: safeTable,
+            elapsedMs: Math.round(performance.now() - start),
+          });
+        } finally {
+          await pool.close().catch(() => {});
+        }
+        return;
+      }
+
+      if (conn.engine === 'clickhouse') {
+        const target = qualifiedClickHouseName(safeTable);
+        if (mode === 'replace') {
+          await clickhouseQuery(conn, `DROP TABLE IF EXISTS ${target}`);
+        }
+        const colDefs = columns.map((orig, i) => {
+          const sampleVals = rows.slice(0, 100).map((r) => r[orig]);
+          return `${backtickIdent(safeCols[i])} ${inferClickHouseType(sampleVals)}`;
+        });
+        await clickhouseQuery(
+          conn,
+          `CREATE TABLE IF NOT EXISTS ${target} (${colDefs.join(', ')}) ENGINE = MergeTree ORDER BY tuple()`
+        );
+
+        const colList = safeCols.map(backtickIdent).join(', ');
+        const chunkSize = 500;
+        for (let i = 0; i < rows.length; i += chunkSize) {
+          const chunk = rows.slice(i, i + chunkSize);
+          const lines = chunk.map((row) => {
+            const obj: Record<string, unknown> = {};
+            columns.forEach((orig, cIdx) => {
+              const v = row[orig];
+              if (v === undefined || v === null) {
+                obj[safeCols[cIdx]] = null;
+              } else if (typeof v === 'boolean') {
+                obj[safeCols[cIdx]] = v ? 1 : 0;
+              } else {
+                obj[safeCols[cIdx]] = v;
+              }
+            });
+            return JSON.stringify(obj);
+          });
+          await clickhouseQuery(conn, `INSERT INTO ${target} (${colList}) FORMAT JSONEachRow\n${lines.join('\n')}`);
+        }
+        res.json({
+          ok: true,
+          insertedRows: rows.length,
+          targetTable: safeTable,
+          elapsedMs: Math.round(performance.now() - start),
+        });
+        return;
+      }
+
       if (conn.engine === 'supabase-rest') {
         if (!conn.apiUrl || !conn.apiKey) throw new Error('Supabase URL & Key required');
         const baseUrl = conn.apiUrl.replace(/\/+$/, '');
@@ -1121,10 +1501,23 @@ async function startServer() {
     return crypto.createHash('sha256').update(rawKey).digest('hex');
   }
 
+  function isLoopbackRequest(req: express.Request): boolean {
+    const remote = (req.socket?.remoteAddress || '').toLowerCase();
+    return (
+      remote === '127.0.0.1' ||
+      remote === '::1' ||
+      remote === '::ffff:127.0.0.1' ||
+      remote.startsWith('::ffff:127.')
+    );
+  }
+
   async function checkGatewayAuth(req: express.Request): Promise<{ allowed: boolean; mode: 'open' | 'keyed' }> {
     const keys = await loadApiKeys();
     if (keys.length === 0) return { allowed: true, mode: 'open' };
-    if (req.headers['x-internal-ui'] === 'true') return { allowed: true, mode: 'keyed' };
+    // The built-in UI may use the internal bypass, but only from the host machine itself.
+    if (req.headers['x-internal-ui'] === 'true' && isLoopbackRequest(req)) {
+      return { allowed: true, mode: 'keyed' };
+    }
 
     const headerKey =
       String(req.headers['x-api-key'] || '').trim() ||
@@ -1241,7 +1634,20 @@ async function startServer() {
     };
   }
 
-  app.get('/api/v1/keys', async (_req, res) => {
+  // Key management is restricted to requests originating from this machine (the built-in UI).
+  const requireLoopbackForKeys = (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    if (!isLoopbackRequest(req)) {
+      res.status(403).json({ ok: false, error: 'API key management is only allowed from the host machine' });
+      return;
+    }
+    next();
+  };
+
+  app.get('/api/v1/keys', requireLoopbackForKeys, async (_req, res) => {
     const keys = await loadApiKeys();
     res.json({
       ok: true,
@@ -1255,36 +1661,44 @@ async function startServer() {
     });
   });
 
-  app.post('/api/v1/keys', async (req, res) => {
-    const label = String(req.body?.label || 'External App Key').trim().slice(0, 60);
-    const rawKey = `pfk_${crypto.randomBytes(20).toString('hex')}`;
-    const newEntry: StoredApiKey = {
-      id: `key_${Date.now()}`,
-      label,
-      prefix: `${rawKey.slice(0, 10)}...${rawKey.slice(-4)}`,
-      hash: hashApiKey(rawKey),
-      createdAt: new Date().toISOString(),
-    };
-    const keys = await loadApiKeys();
-    keys.unshift(newEntry);
-    await saveApiKeys(keys);
-    res.json({
-      ok: true,
-      apiKey: rawKey,
-      record: {
-        id: newEntry.id,
-        label: newEntry.label,
-        prefix: newEntry.prefix,
-        createdAt: newEntry.createdAt,
-      },
-    });
+  app.post('/api/v1/keys', requireLoopbackForKeys, async (req, res) => {
+    try {
+      const label = String(req.body?.label || 'External App Key').trim().slice(0, 60);
+      const rawKey = `pfk_${crypto.randomBytes(20).toString('hex')}`;
+      const newEntry: StoredApiKey = {
+        id: `key_${Date.now()}`,
+        label,
+        prefix: `${rawKey.slice(0, 10)}...${rawKey.slice(-4)}`,
+        hash: hashApiKey(rawKey),
+        createdAt: new Date().toISOString(),
+      };
+      const keys = await loadApiKeys();
+      keys.unshift(newEntry);
+      await saveApiKeys(keys);
+      res.json({
+        ok: true,
+        apiKey: rawKey,
+        record: {
+          id: newEntry.id,
+          label: newEntry.label,
+          prefix: newEntry.prefix,
+          createdAt: newEntry.createdAt,
+        },
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to create API key' });
+    }
   });
 
-  app.delete('/api/v1/keys/:id', async (req, res) => {
-    const keys = await loadApiKeys();
-    const filtered = keys.filter((k) => k.id !== req.params.id);
-    await saveApiKeys(filtered);
-    res.json({ ok: true });
+  app.delete('/api/v1/keys/:id', requireLoopbackForKeys, async (req, res) => {
+    try {
+      const keys = await loadApiKeys();
+      const filtered = keys.filter((k) => k.id !== req.params.id);
+      await saveApiKeys(filtered);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to revoke API key' });
+    }
   });
 
   app.get('/api/v1/tables', async (req, res) => {

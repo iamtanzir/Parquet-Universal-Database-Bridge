@@ -74,6 +74,16 @@ export async function getDuckDB(): Promise<duckdb.AsyncDuckDB> {
   return dbInitPromise;
 }
 
+function convertTemporalValue(val: bigint | number): string {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return String(val);
+  const abs = Math.abs(n);
+  // duckdb-wasm may hand back epoch days, seconds or milliseconds depending on the arrow type
+  const ms = abs > 1e12 ? n : abs > 1e9 ? n * 1000 : n * 86_400_000;
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? String(val) : d.toISOString();
+}
+
 export async function runSqlQuery(sql: string): Promise<QueryResult> {
   const db = await getDuckDB();
   const conn = await db.connect();
@@ -84,8 +94,13 @@ export async function runSqlQuery(sql: string): Promise<QueryResult> {
     const fields = table.schema.fields;
     const columns = fields.map((f) => f.name);
     const columnTypes: Record<string, string> = {};
+    const temporalCols = new Set<string>();
     fields.forEach((f) => {
-      columnTypes[f.name] = String(f.type);
+      const typeStr = String(f.type);
+      columnTypes[f.name] = typeStr;
+      if (/date|time/i.test(typeStr)) {
+        temporalCols.add(f.name);
+      }
     });
 
     const rawRows = table.toArray();
@@ -93,7 +108,15 @@ export async function runSqlQuery(sql: string): Promise<QueryResult> {
       const jsonRow = typeof rowObj.toJSON === 'function' ? rowObj.toJSON() : rowObj;
       const out: Record<string, unknown> = {};
       for (const col of columns) {
-        out[col] = convertArrowValue((jsonRow as Record<string, unknown>)[col]);
+        const cell = (jsonRow as Record<string, unknown>)[col];
+        if (
+          temporalCols.has(col) &&
+          (typeof cell === 'bigint' || typeof cell === 'number')
+        ) {
+          out[col] = convertTemporalValue(cell);
+          continue;
+        }
+        out[col] = convertArrowValue(cell);
       }
       return out;
     });

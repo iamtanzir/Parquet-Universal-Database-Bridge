@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+parquet_vault/
+
+scripts/test_bridge.db
+test_bridge.db

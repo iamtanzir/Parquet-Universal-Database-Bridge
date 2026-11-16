@@ -54,10 +54,12 @@ interface DbBridgeViewProps {
 }
 
 const ENGINE_LABELS: Record<DbEngineType, string> = {
-  postgres: 'PostgreSQL (Neon / Supabase / CockroachDB / Aiven)',
+  postgres: 'PostgreSQL (Neon / Supabase / CockroachDB / Aiven / Redshift / YSQL)',
   mysql: 'MySQL / MariaDB (TiDB Serverless / Aiven)',
   libsql: 'LibSQL / Edge SQLite (Turso / SQLite Cloud)',
   mongodb: 'MongoDB Atlas (M0 Free Cluster)',
+  mssql: 'Microsoft SQL Server / Azure SQL (Tedious)',
+  clickhouse: 'ClickHouse / Altinity Cloud / Yandex Cloud (HTTP)',
   'supabase-rest': 'Supabase PostgREST (HTTPS)',
   'firestore-rest': 'Google Firebase Firestore (REST)',
   'rest-json': 'Public REST / JSON API Feed',
@@ -132,7 +134,9 @@ export const DbBridgeView: React.FC<DbBridgeViewProps> = ({
             ? prefillProvider.template
             : '',
         apiUrl:
-          prefillProvider.engine === 'supabase-rest' || prefillProvider.engine === 'rest-json'
+          prefillProvider.engine === 'supabase-rest' ||
+          prefillProvider.engine === 'rest-json' ||
+          prefillProvider.engine === 'clickhouse'
             ? prefillProvider.template
             : '',
         projectId: prefillProvider.engine === 'firestore-rest' ? prefillProvider.template : '',
@@ -452,7 +456,7 @@ export const DbBridgeView: React.FC<DbBridgeViewProps> = ({
                   <span>Universal Real-Time Database Connector</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Connect any PostgreSQL, MySQL, LibSQL/Turso, MongoDB Atlas, Supabase, Firebase Firestore, or JSON API endpoint.
+                  Connect any PostgreSQL (incl. CockroachDB / Redshift / YugabyteDB), MySQL / MariaDB / TiDB, LibSQL/Turso, MongoDB Atlas, Microsoft SQL Server, ClickHouse, Supabase, Firebase Firestore, or JSON API endpoint — read any database into Apache Parquet.
                 </p>
               </div>
               <button
@@ -547,6 +551,131 @@ export const DbBridgeView: React.FC<DbBridgeViewProps> = ({
                     className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
                   />
                 </div>
+              </div>
+            )}
+
+            {editing.engine === 'mssql' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Server Host
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.host || ''}
+                      onChange={(e) => setEditing({ ...editing, host: e.target.value })}
+                      placeholder="db.example.com or 192.168.1.10"
+                      className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Port
+                    </label>
+                    <input
+                      type="number"
+                      value={editing.port || 1433}
+                      onChange={(e) => setEditing({ ...editing, port: Number(e.target.value) || 1433 })}
+                      placeholder="1433"
+                      className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Database
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.database || ''}
+                      onChange={(e) => setEditing({ ...editing, database: e.target.value })}
+                      placeholder="master"
+                      className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Username
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.username || ''}
+                      onChange={(e) => setEditing({ ...editing, username: e.target.value })}
+                      placeholder="sa"
+                      className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    value={editing.password || ''}
+                    onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
+              </div>
+            )}
+
+            {editing.engine === 'clickhouse' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      ClickHouse HTTP URL
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.apiUrl || ''}
+                      onChange={(e) => setEditing({ ...editing, apiUrl: e.target.value })}
+                      placeholder="http://localhost:8123 or https://abc.clickhouse.cloud:8443"
+                      className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Database
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.database || ''}
+                      onChange={(e) => setEditing({ ...editing, database: e.target.value })}
+                      placeholder="default"
+                      className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Username
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.username || ''}
+                      onChange={(e) => setEditing({ ...editing, username: e.target.value })}
+                      placeholder="default"
+                      className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    value={editing.password || ''}
+                    onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Uses the ClickHouse HTTP interface (port 8123 / HTTPS 8443). Works with local Docker, Altinity Cloud, ClickHouse Cloud, and Yandex Cloud.
+                </p>
               </div>
             )}
 

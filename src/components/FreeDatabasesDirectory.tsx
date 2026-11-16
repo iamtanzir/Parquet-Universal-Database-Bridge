@@ -9,7 +9,7 @@ interface FreeDatabasesDirectoryProps {
     engine: DbEngineType;
     template: string;
   }) => void;
-  onLoadRemoteParquetUrl: (url: string) => void;
+  onLoadRemoteParquetUrl: (url: string) => void | Promise<void>;
   lang: LanguageCode;
 }
 
@@ -32,6 +32,7 @@ export const FreeDatabasesDirectory: React.FC<FreeDatabasesDirectoryProps> = ({
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const [providerFilter, setProviderFilter] = useState<string>('All');
   const [search, setSearch] = useState('');
+  const [urlError, setUrlError] = useState<string | null>(null);
 
   const providerGroups = useMemo(() => {
     const groups = Array.from(new Set(FREE_DATABASE_PROVIDERS.map((p) => p.providerGroup)));
@@ -129,6 +130,12 @@ export const FreeDatabasesDirectory: React.FC<FreeDatabasesDirectoryProps> = ({
           </div>
         </div>
 
+        {urlError && (
+          <div className="p-3 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-red-700 dark:text-red-300">
+            {urlError}
+          </div>
+        )}
+
         {/* Providers Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((provider) => (
@@ -175,11 +182,18 @@ export const FreeDatabasesDirectory: React.FC<FreeDatabasesDirectoryProps> = ({
                 {provider.engine === 'parquet-url' ? (
                   <button
                     type="button"
-                    onClick={() =>
-                      onLoadRemoteParquetUrl(
-                        provider.sampleFeedUrl || provider.connectionTemplate
-                      )
-                    }
+                    onClick={() => {
+                      setUrlError(null);
+                      Promise.resolve(
+                        onLoadRemoteParquetUrl(
+                          provider.sampleFeedUrl || provider.connectionTemplate
+                        )
+                      ).catch((err) =>
+                        setUrlError(
+                          err instanceof Error ? err.message : 'Failed to load remote .parquet URL'
+                        )
+                      );
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
                   >
                     <Cable className="w-3.5 h-3.5" />
