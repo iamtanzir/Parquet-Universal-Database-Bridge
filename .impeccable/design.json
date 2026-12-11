@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T07:56:58+06:00",
+  "title": "Design System: Parquet Universal Database Bridge",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Action Blue", "canonical": "#2563eb", "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#bfdbfe", "#eff6ff"] },
+      "primary-hover": { "role": "primary", "displayName": "Action Blue Deep", "canonical": "#1d4ed8", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#3b82f6", "#93c5fd", "#dbeafe"] },
+      "primary-soft": { "role": "primary", "displayName": "Action Blue Wash", "canonical": "#eff6ff", "tonalRamp": ["#172554", "#1e3a8a", "#2563eb", "#60a5fa", "#93c5fd", "#bfdbfe", "#dbeafe", "#eff6ff"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#0f172a", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#f8fafc"] },
+      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#64748b", "tonalRamp": ["#0f172a", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f8fafc"] },
+      "surface": { "role": "neutral", "displayName": "Paper", "canonical": "#ffffff", "tonalRamp": ["#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc", "#ffffff"] },
+      "surface-subtle": { "role": "neutral", "displayName": "Mist", "canonical": "#f8fafc", "tonalRamp": ["#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc", "#ffffff"] },
+      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "#e2e8f0", "tonalRamp": ["#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc", "#ffffff"] },
+      "success": { "role": "secondary", "displayName": "Success Emerald", "canonical": "#059669", "tonalRamp": ["#022c22", "#064e3b", "#065f46", "#059669", "#10b981", "#34d399", "#a7f3d0", "#ecfdf5"] },
+      "danger": { "role": "secondary", "displayName": "Danger Red", "canonical": "#dc2626", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#dc2626", "#ef4444", "#f87171", "#fecaca", "#fef2f2"] },
+      "warning": { "role": "secondary", "displayName": "Warning Amber", "canonical": "#d97706", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#d97706", "#f59e0b", "#fbbf24", "#fde68a", "#fffbeb"] },
+      "dark-bg": { "role": "neutral", "displayName": "Night", "canonical": "#020617", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1"] },
+      "dark-panel": { "role": "neutral", "displayName": "Night Panel", "canonical": "#0f172a", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1"] },
+      "dark-border": { "role": "neutral", "displayName": "Night Hairline", "canonical": "#1e293b", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page titles (Plus Jakarta Sans 700)." },
+      "body": { "displayName": "Body", "purpose": "Interface text, labels, table cells (DM Sans)." },
+      "label-mono": { "displayName": "Label Mono", "purpose": "Code, data, measurements, micro-labels (JetBrains Mono)." }
+    },
+    "shadows": [
+      { "name": "shadow-sm", "value": "0 1px 2px 0 rgba(15, 23, 42, 0.05)", "purpose": "Segmented controls and raised chips only." },
+      { "name": "shadow-xl", "value": "0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1)", "purpose": "Modals and the mobile drawer — floating layers only." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "Tailwind default for opacity/shadow/background transitions (150ms)." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one commit action per view — blue fill, reserved by the One Action Blue Rule.",
+      "html": "<button class=\"ds-btn-primary\">Open File</button>",
+      "css": ".ds-btn-primary { background: #2563eb; color: #ffffff; border: none; border-radius: 8px; padding: 8px 14px; font: 600 12px 'DM Sans', sans-serif; cursor: pointer; transition: background 0.15s; } .ds-btn-primary:hover { background: #1d4ed8; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb; } .ds-btn-primary:active { background: #1e40af; } .ds-btn-primary:disabled { opacity: 0.5; cursor: default; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet sibling actions — slate fill, no blue.",
+      "html": "<button class=\"ds-btn-secondary\">Visualize</button>",
+      "css": ".ds-btn-secondary { background: #f1f5f9; color: #334155; border: none; border-radius: 8px; padding: 6px 12px; font: 500 12px 'DM Sans', sans-serif; cursor: pointer; transition: background 0.15s; } .ds-btn-secondary:hover { background: #e2e8f0; } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Inset well used by every form field and search box.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Filter rows across loaded page...\" />",
+      "css": ".ds-input { background: #f8fafc; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; font: 400 12px 'DM Sans', sans-serif; width: 100%; box-sizing: border-box; } .ds-input::placeholder { color: #94a3b8; } .ds-input:focus { outline: none; box-shadow: 0 0 0 2px #2563eb; border-color: transparent; }"
+    },
+    {
+      "name": "Panel Card",
+      "kind": "card",
+      "refersTo": "panel-card",
+      "description": "Bordered slab grouping related controls; never nested inside another card.",
+      "html": "<div class=\"ds-panel\"><h3 class=\"ds-panel-title\">Database Engine</h3><p class=\"ds-panel-body\">PostgreSQL (Neon / Supabase / CockroachDB)</p></div>",
+      "css": ".ds-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; } .ds-panel-title { font: 700 14px 'Plus Jakarta Sans', sans-serif; color: #0f172a; margin: 0 0 4px; } .ds-panel-body { font: 400 12px 'DM Sans', sans-serif; color: #64748b; margin: 0; }"
+    },
+    {
+      "name": "Active Nav Item",
+      "kind": "nav",
+      "refersTo": "button-secondary",
+      "description": "Current workspace location in the side rail — blue wash, semibold blue text.",
+      "html": "<button class=\"ds-nav-item ds-nav-active\"><span>Explorer</span></button>",
+      "css": ".ds-nav-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: transparent; border: none; border-radius: 8px; padding: 10px 12px; font: 500 12px 'DM Sans', sans-serif; color: #475569; cursor: pointer; } .ds-nav-item:hover { background: #f1f5f9; color: #0f172a; } .ds-nav-active { background: #eff6ff; color: #1d4ed8; font-weight: 600; } .ds-nav-active:hover { background: #eff6ff; color: #1d4ed8; } .ds-nav-item:focus-visible { outline: none; box-shadow: 0 0 0 2px #2563eb; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "button-secondary",
+      "description": "Semantic state pill — tinted wash, matching border, text-led.",
+      "html": "<span class=\"ds-chip ds-chip-success\">Connected</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; padding: 2px 10px; font: 500 11px 'DM Sans', sans-serif; border: 1px solid; } .ds-chip-success { background: #ecfdf5; color: #047857; border-color: #a7f3d0; } .ds-chip-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; } .ds-chip-warning { background: #fffbeb; color: #b45309; border-color: #fde68a; }"
+    },
+    {
+      "name": "Data Table Header",
+      "kind": "custom",
+      "refersTo": "panel-card",
+      "description": "Signature surface of the app — sticky slate header, mono tabular numerals, hairline dividers.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>order_id</th><th class=\"ds-num\">revenue</th></tr></thead><tbody><tr><td class=\"ds-mono\">ORD-100001</td><td class=\"ds-mono ds-num\">10.80</td></tr></tbody></table>",
+      "css": ".ds-table { width: 100%; border-collapse: collapse; font: 400 12px 'DM Sans', sans-serif; color: #1e293b; } .ds-table thead th { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; font-weight: 600; color: #0f172a; } .ds-table td { padding: 6px 12px; border-bottom: 1px solid #f1f5f9; } .ds-table tbody tr:hover { background: #f8fafc; } .ds-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; } .ds-num { text-align: right; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Parquet Control Room",
+    "overview": "This is an Operate-mode tool, not a marketing surface: the visitor-situation is an analyst or developer mid-task, comparing sources, checking types, and pushing rows between systems. Ambition therefore shows as precision — tight data density, predictable placement, and one reserved accent color — rather than spectacle. Patterns the user already knows from database tools and admin consoles earn their place; nothing essential hides behind hover, and every control names its action in plain words.\n\nThe visual world is slate and white (slate-950/900 in dark mode) with a single action blue. Blue means *commit* (primary buttons, active navigation, focus) and nothing else; structure is carried by tonal steps and hairline borders, not shadows. English/Bangla parity and light/dark parity are product requirements, not decorations.",
+    "keyCharacteristics": [
+      "Slate neutrals carry all structure; blue-600 is reserved for primary actions, active states, and focus.",
+      "Dense, scannable data surfaces: sticky table headers, tabular numerals, mono for measurements only.",
+      "Flat tonal layering with 1px borders; shadows appear only on floating layers (modals, drawers).",
+      "DM Sans body, Plus Jakarta Sans headings, JetBrains Mono for data/code/labels.",
+      "Bilingual (EN/BN) and light/dark modes are first-class on every surface."
+    ],
+    "rules": [
+      { "name": "The One Action Blue Rule", "body": "Blue marks commit-worthy actions, the active location, and keyboard focus — never decoration, badges of category, or chart series in chrome UI.", "section": "colors" },
+      { "name": "The Tonal, Not Shadowed, Rule", "body": "Separation comes from slate tonal steps (950 → 900 → 800/200 hairlines), not cast shadows; a shadow means \"this floats above the page\" (modal, drawer, dropdown) and nothing else.", "section": "colors" },
+      { "name": "The Numbers Earn Mono Rule", "body": "Monospace and tabular numerals are for code, data, and measurement — never as a \"technical costume\" for prose. If a number is compared, counted, or copied, it is mono; if it is read as a sentence, it is DM Sans.", "section": "typography" }
+    ],
+    "dos": [
+      "Do reserve Action Blue (#2563eb) for primary actions, active navigation, and focus rings.",
+      "Do keep surfaces flat: slate tonal steps plus 1px hairlines; shadows only for modals/drawers/dropdowns.",
+      "Do set every number that is compared or copied in JetBrains Mono with tabular numerals.",
+      "Do maintain EN/BN and light/dark parity for any new string or surface.",
+      "Do name controls by their action (\"Import Real-Time\", \"Save to .parquet Vault\") and errors by problem + recovery."
+    ],
+    "donts": [
+      "Don't use gradient text, glass/blur decoration, or one-sided side-border accents on rounded boxes.",
+      "Don't nest cards, wrap sections in same-size icon+heading+text card grids, or add hero-metric templates.",
+      "Don't use emoji or Unicode glyphs as icons — Lucide only, one stroke weight.",
+      "Don't introduce new accent hues in chrome UI; categorical color belongs to charts only.",
+      "Don't ship browser-default focus rings, scrollbars, carets, or selections — theme them from the palette (src/index.css).",
+      "Don't replace factual copy or add claims (pricing, testimonials) without confirmation."
+    ]
+  }
+}
