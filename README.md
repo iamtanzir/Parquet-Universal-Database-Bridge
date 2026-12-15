@@ -58,6 +58,7 @@ Other scripts:
 
 ```bash
 npm run lint       # type-check (tsc --noEmit)
+npm test           # end-to-end API regression tests (isolated temp vault)
 npm run preview    # vite preview of the production build
 ```
 
@@ -132,6 +133,7 @@ src/App.tsx             Workspace shell (tabs, boot, sync jobs)
 src/components/         Explorer grid, SQL workbench, chart studio, DB bridge, cloud hub, …
 src/services/           duckdbService · parquetInspector · vaultService · universalFileParser · googleDriveService
 src/data/               Free database & drive directories, sample datasets
+tests/                  End-to-end API regression tests (npm test)
 scripts/                Offline test fixtures
 ```
 

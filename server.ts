@@ -27,8 +27,44 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const PARQUET_VAULT_DIR = path.join(__dirname, 'parquet_vault');
+const PARQUET_VAULT_DIR = process.env.PARQUET_VAULT_DIR
+  ? path.resolve(process.env.PARQUET_VAULT_DIR)
+  : path.join(__dirname, 'parquet_vault');
 const API_KEYS_FILE = path.join(PARQUET_VAULT_DIR, '.api_keys.json');
+
+// Serialize read-modify-write operations per resource (table file, key file)
+// so concurrent appends or key creations cannot lose each other's writes.
+const resourceLocks = new Map<string, Promise<unknown>>();
+
+async function withResourceLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = resourceLocks.get(key) ?? Promise.resolve();
+  const run = previous.then(fn, fn);
+  const tail = run.then(
+    () => undefined,
+    () => undefined
+  );
+  resourceLocks.set(key, tail);
+  try {
+    return await run;
+  } finally {
+    if (resourceLocks.get(key) === tail) {
+      resourceLocks.delete(key);
+    }
+  }
+}
+
+// Write to a temp file in the same directory, then rename: readers never see a
+// half-written Parquet file even if the process dies mid-write.
+async function writeFileAtomic(targetPath: string, data: Uint8Array | string): Promise<void> {
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, data);
+    await fs.rename(tmpPath, targetPath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
+}
 
 type EngineType =
   | 'postgres'
@@ -424,7 +460,7 @@ async function startServer() {
           return;
         }
         const targetPath = path.join(PARQUET_VAULT_DIR, safeName);
-        await fs.writeFile(targetPath, bodyBuf);
+        await withResourceLock(safeName, () => writeFileAtomic(targetPath, bodyBuf));
         const stat = await fs.stat(targetPath);
         res.json({
           ok: true,
@@ -893,7 +929,12 @@ function normalizeCloudDriveUrl(input: string): string {
           return;
         }
         const parsed = new URL(conn.apiUrl);
-        await assertHostNotPrivate(parsed.hostname);
+        try {
+          await assertHostNotPrivate(parsed.hostname);
+        } catch (err) {
+          res.status(403).json({ ok: false, error: err instanceof Error ? err.message : 'Blocked host' });
+          return;
+        }
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (conn.apiKey) headers['Authorization'] = `Bearer ${conn.apiKey}`;
         const resp = await fetch(parsed.toString(), { headers });
@@ -1494,7 +1535,7 @@ function normalizeCloudDriveUrl(input: string): string {
 
   async function saveApiKeys(keys: StoredApiKey[]): Promise<void> {
     await ensureVaultDir();
-    await fs.writeFile(API_KEYS_FILE, JSON.stringify(keys, null, 2), 'utf-8');
+    await writeFileAtomic(API_KEYS_FILE, JSON.stringify(keys, null, 2));
   }
 
   function hashApiKey(rawKey: string): string {
@@ -1626,7 +1667,7 @@ function normalizeCloudDriveUrl(input: string): string {
     });
     writer.finish();
     const outBytes = writer.getBytes();
-    await fs.writeFile(fullPath, Buffer.from(outBytes));
+    await writeFileAtomic(fullPath, Buffer.from(outBytes));
     return {
       fileName: safeName,
       totalRows: safeRows.length,
@@ -1672,9 +1713,11 @@ function normalizeCloudDriveUrl(input: string): string {
         hash: hashApiKey(rawKey),
         createdAt: new Date().toISOString(),
       };
-      const keys = await loadApiKeys();
-      keys.unshift(newEntry);
-      await saveApiKeys(keys);
+      await withResourceLock('.api_keys', async () => {
+        const current = await loadApiKeys();
+        current.unshift(newEntry);
+        await saveApiKeys(current);
+      });
       res.json({
         ok: true,
         apiKey: rawKey,
@@ -1845,15 +1888,17 @@ function normalizeCloudDriveUrl(input: string): string {
       }
 
       let existingRows: Record<string, unknown>[] = [];
-      try {
-        const existing = await readVaultParquet(tableName);
-        existingRows = existing.rows;
-      } catch {
-        // Table does not exist yet; creating a brand new Parquet table
-      }
+      const written = await withResourceLock(safeParquetFileName(tableName), async () => {
+        try {
+          const existing = await readVaultParquet(tableName);
+          existingRows = existing.rows;
+        } catch {
+          // Table does not exist yet; creating a brand new Parquet table
+        }
 
-      const combined = [...existingRows, ...incoming];
-      const written = await writeVaultParquet(tableName, combined);
+        const combined = [...existingRows, ...incoming];
+        return writeVaultParquet(tableName, combined);
+      });
 
       res.json({
         ok: true,
@@ -1986,6 +2031,26 @@ function normalizeCloudDriveUrl(input: string): string {
     }
   });
 
+  // Unknown /api routes return JSON instead of falling through to the SPA HTML.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ ok: false, error: 'Unknown API route' });
+  });
+
+  // JSON error responses for /api (malformed JSON body, payload too large, ...)
+  app.use(
+    '/api',
+    (
+      err: Error & { status?: number; statusCode?: number },
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      if (res.headersSent) return;
+      const status = err.status || err.statusCode || 500;
+      res.status(status).json({ ok: false, error: err.message || 'Internal API error' });
+    }
+  );
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -2000,9 +2065,20 @@ function normalizeCloudDriveUrl(input: string): string {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Parquet Universal Database Bridge listening on http://0.0.0.0:${PORT}`);
   });
+
+  // Graceful shutdown: release the port on Ctrl+C / process managers instead of
+  // leaving a stale listener behind after a restart.
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down...`);
+    const forceExit = setTimeout(() => process.exit(1), 5000);
+    forceExit.unref();
+    httpServer.close(() => process.exit(0));
+  };
+  process.once('SIGINT', () => shutdown('SIGINT'));
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 startServer().catch((err) => {
